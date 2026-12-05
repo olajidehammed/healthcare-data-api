@@ -24,6 +24,6 @@ jobs:
       - run: docker build -t healthcare-demo .
       - run: |
           docker run -d --name healthcare-demo -p 127.0.0.1:8000:8000 healthcare-demo
-          trap 'docker logs healthcare-demo; docker rm -f healthcare-demo' EXIT
-          curl --fail --retry 15 --retry-delay 1 --retry-connrefused http://127.0.0.1:8000/health
+          trap 'docker inspect --format="{{.State.Status}} exit={{.State.ExitCode}}" healthcare-demo; docker logs healthcare-demo; docker rm -f healthcare-demo' EXIT
+          curl --fail --show-error --silent --connect-timeout 2 --max-time 5 --retry 20 --retry-delay 1 --retry-all-errors --retry-max-time 45 http://127.0.0.1:8000/health
           curl --fail http://127.0.0.1:8000/visits
