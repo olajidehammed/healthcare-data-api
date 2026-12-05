@@ -1,0 +1,29 @@
+name: Healthcare API validation
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ['3.11', '3.12', '3.13']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - run: python -m pip install -r requirements-dev.txt
+      - run: python -m unittest discover -s tests -v
+      - run: python build_demo.py
+      - run: git diff --exit-code -- docs/index.html
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t healthcare-demo .
+      - run: |
+          docker run -d --name healthcare-demo -p 127.0.0.1:8000:8000 healthcare-demo
+          trap 'docker logs healthcare-demo; docker rm -f healthcare-demo' EXIT
+          curl --fail --retry 15 --retry-delay 1 --retry-connrefused http://127.0.0.1:8000/health
+          curl --fail http://127.0.0.1:8000/visits
